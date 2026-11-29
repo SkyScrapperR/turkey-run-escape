@@ -10,7 +10,7 @@ export const PLAYER = {
   width: 72,
   height: 24,
   speed: 560,
-  invulnerable: 1.5,
+  invulnerable: 2.5,
 };
 
 export const LIVES = 3;
@@ -34,7 +34,8 @@ export const OVEN = {
   height: 110,
   speed: 170,
   speedPerLevel: 14,
-  interval: 5.5,
+  targets: 4,
+  interval: 4.2,
   first: 7,
 };
 
@@ -59,7 +60,7 @@ export const FARMER = {
 
 /** Run to the barn: the escape meter fills with distance, faster while sprinting. */
 export const ESCAPE = {
-  goal: 1000,
+  goal: 420,
   baseRate: 7,
   sprintRate: 12,
 };

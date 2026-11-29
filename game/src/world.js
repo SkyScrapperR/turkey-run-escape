@@ -66,15 +66,18 @@ export function createWorld(random) {
     item.speed = KNIFE.speed + KNIFE.speedPerLevel * (state.level - 1) + random() * KNIFE.speedJitter;
   }
 
-  function spawnOven() {
+  function spawnOven(random) {
     const item = freeItem();
     if (item === null) return;
     item.active = true;
     item.kind = KIND_OVEN;
     item.width = OVEN.width;
     item.height = OVEN.height;
-    // Drop it near the turkey's lane so it forces a move, but never off the playfield.
-    item.x = Math.min(FIELD.width - item.width, Math.max(0, player.x - item.width / 2 + (random() - 0.5) * 220));
+    // Drop it ahead of the turkey's lane so it forces a move, but never off the playfield.
+    const ahead = Math.min(FIELD.width, player.x + 180 + random() * 260);
+    const lanes = OVEN.targets;
+    const lane = Math.min(lanes - 1, Math.floor((ahead / FIELD.width) * lanes));
+    item.x = Math.min(FIELD.width - item.width, Math.max(0, lane * (FIELD.width / lanes) + random() * 120));
     item.y = -item.height;
     item.speed = OVEN.speed + OVEN.speedPerLevel * (state.level - 1);
     farmer.alert = 1;
@@ -139,7 +142,7 @@ export function createWorld(random) {
     }
     state.ovenTimer -= dt;
     if (state.ovenTimer <= 0) {
-      spawnOven();
+      spawnOven(random);
       state.ovenTimer += OVEN.interval;
     }
 

@@ -15,11 +15,11 @@ import { stageShot } from './shots.js';
 import { SOUND } from './audio.js';
 
 /** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
+const MAX_FRAME = 0.2;
 const FLASH_TIME = 0.18;
 
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
+const shot = ['start','play','chase','escape','end'].includes(params.get('shot')) ? params.get('shot') : null;
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
@@ -76,7 +76,7 @@ function runGame() {
       saveBest(best);
     }
     announce(`${won ? 'Escaped to the barn' : 'Caught for dinner'}. Score ${world.state.score}. Best ${best}.`);
-    if (won) SOUND.escape();
+    if (world.state.escape >= ESCAPE.goal) SOUND.escape();
     else SOUND.over();
   }
 
@@ -118,7 +118,9 @@ function runGame() {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
+    // One delta for both catch-up and the hit flash; `last` is updated after it is read.
+    const delta = Math.min((now - last) / 1000, MAX_FRAME);
+    accumulator += delta;
     last = now;
     handleActions();
     if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
@@ -129,7 +131,7 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    flash = Math.max(0, flash - (now - last) / 1000);
+    flash = Math.max(0, flash - delta);
     renderer.draw(world.state, screen, best, flash > 0);
   }
 

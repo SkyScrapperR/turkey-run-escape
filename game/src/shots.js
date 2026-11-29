@@ -10,8 +10,8 @@ const START_SECONDS = 5;
 const PLAY_SECONDS = 22;
 const CHASE_SECONDS = 34;
 const END_LIMIT_SECONDS = 900;
-const HORIZON = 0.8;
-const SAMPLE = 1 / 30;
+const HORIZON = 1.4;
+const SAMPLE = 1 / 45;
 const DIRECTIONS = [0, -1, 1];
 const MARGIN = 12;
 
@@ -50,7 +50,7 @@ function autopilot(state, sprint) {
       best = DIRECTIONS[index];
     }
   }
-  return { direction: best, sprint: sprint && best !== 0 };
+  return { direction: best, sprint: sprint && best !== 0 && centre < FIELD.width - 260 };
 }
 
 /** Advance a scene for `seconds`; stop early only on an escape or a loss of all lives. */
