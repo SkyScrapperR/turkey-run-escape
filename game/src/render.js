@@ -124,32 +124,79 @@ export function createRenderer(canvas) {
   function drawTurkey(player, flash, time) {
     const cx = player.x + player.width / 2;
     const base = player.y + player.height;
-    // Waddle: the whole bird leans and bobs a little as it moves, so standing still looks alive.
+    // Waddle: the whole bird leans and bobs as it moves, so standing still still looks alive.
     const bob = Math.sin(time * (player.sprint ? 22 : 12)) * (player.sprint ? 3 : 1.5);
-    const lean = Math.sin(time * (player.sprint ? 11 : 6)) * 0.06;
+    const lean = Math.sin(time * (player.sprint ? 11 : 6)) * 0.05;
+    const step = Math.sin(time * (player.sprint ? 18 : 9)) * 4;
     context.save();
     context.translate(cx, base + bob);
     context.rotate(lean);
-    for (let index = 0; index < 3; index += 1) {
-      context.fillStyle = PALETTE.tail[index];
+
+    // Two legs with splayed feet, swinging out of phase: the bird walks instead of sliding.
+    context.strokeStyle = PALETTE.beak;
+    context.lineWidth = 4;
+    context.lineCap = 'round';
+    for (let leg = 0; leg < 2; leg += 1) {
+      const swing = leg === 0 ? step : -step;
       context.beginPath();
-      context.arc(0, -10, player.width * (0.66 - index * 0.13), Math.PI, 0);
+      context.moveTo(-6 + leg * 12, -16);
+      context.lineTo(-6 + leg * 12 + swing, -2);
+      context.moveTo(-6 + leg * 12 + swing - 5, 0);
+      context.lineTo(-6 + leg * 12 + swing + 6, 0);
+      context.stroke();
+    }
+
+    // The tail fan: five feathers on separate arcs, spread behind the body with pale tips.
+    for (let index = 0; index < 5; index += 1) {
+      const angle = -2.5 + index * 0.32;
+      const radius = 34 - Math.abs(index - 2) * 3;
+      context.fillStyle = PALETTE.tail[index % PALETTE.tail.length];
+      context.beginPath();
+      context.ellipse(Math.cos(angle) * radius * 0.55, -30 + Math.sin(angle) * radius * 0.55, 17, 9, angle + Math.PI / 2, 0, Math.PI * 2);
       context.fill();
     }
+
+    // Body: a teardrop leaning right, so the silhouette is not a circle.
     context.fillStyle = flash ? PALETTE.text : PALETTE.player;
     context.beginPath();
-    context.ellipse(0, -12, player.width * 0.32, player.height * 0.78, 0, 0, Math.PI * 2);
+    context.ellipse(0, -30, 24, 20, -0.12, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = PALETTE.playerLight;
+    context.beginPath();
+    context.ellipse(4, -34, 15, 11, -0.12, 0, Math.PI * 2);
+    context.fill();
+
+    // Neck and head rise forward, in profile, with a beak and a wattle hanging under it.
+    context.fillStyle = PALETTE.player;
+    context.beginPath();
+    context.ellipse(17, -50, 8, 13, 0.2, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = PALETTE.head;
-    context.fillRect(-8, -48, 16, 20);
+    context.beginPath();
+    context.arc(22, -60, 8, 0, Math.PI * 2);
+    context.fill();
     context.fillStyle = PALETTE.beak;
-    context.fillRect(8, -42, 10, 7);
+    context.beginPath();
+    context.moveTo(29, -61);
+    context.lineTo(38, -57);
+    context.lineTo(29, -54);
+    context.closePath();
+    context.fill();
     context.fillStyle = PALETTE.wattle;
-    context.fillRect(3, -31, 7, 11);
+    context.beginPath();
+    context.ellipse(27, -50, 4, 7, 0.1, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = PALETTE.panel;
+    context.beginPath();
+    context.arc(25, -62, 2, 0, Math.PI * 2);
+    context.fill();
+
+    // Sprint streaks trail behind the tail.
     if (player.sprint) {
       context.fillStyle = PALETTE.accent;
-      context.fillRect(-player.width / 2 - 16, -8, 12, 5);
-      context.fillRect(-player.width / 2 - 26, -3, 8, 4);
+      context.fillRect(-46, -34, 14, 5);
+      context.fillRect(-58, -26, 9, 4);
+      context.fillRect(-52, -44, 11, 4);
     }
     context.restore();
   }
@@ -253,6 +300,12 @@ export function createRenderer(canvas) {
   const comboLabel = cachedLabel('x');
 
   function drawHud(state) {
+    // A soft scrim behind the top strip, so falling knives never collide with the numbers.
+    const scrim = context.createLinearGradient(0, 0, 0, 112);
+    scrim.addColorStop(0, 'rgba(13, 8, 6, 0.82)');
+    scrim.addColorStop(1, 'rgba(13, 8, 6, 0)');
+    context.fillStyle = scrim;
+    context.fillRect(0, 0, FIELD.width, 112);
     context.textBaseline = 'top';
     text(scoreLabel(state.score), 24, 18, 26, PALETTE.text, 'left');
     text(levelLabel(state.level), FIELD.width / 2, 18, 26, PALETTE.text, 'center');
@@ -265,8 +318,14 @@ export function createRenderer(canvas) {
     const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
     text('Lives', firstLife - 12, 18, 26, PALETTE.text, 'right');
     for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.groundStripe;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 22, LIFE_SIZE, LIFE_SIZE);
+      const x = firstLife + life * (LIFE_SIZE + LIFE_GAP);
+      const lit = life < state.lives;
+      context.fillStyle = lit ? PALETTE.player : PALETTE.panel;
+      context.fillRect(x, 22, LIFE_SIZE, LIFE_SIZE);
+      // An outline, not just a colour, so an empty pip reads as empty rather than invisible.
+      context.strokeStyle = lit ? PALETTE.text : PALETTE.muted;
+      context.lineWidth = 2;
+      context.strokeRect(x + 1, 23, LIFE_SIZE - 2, LIFE_SIZE - 2);
     }
     const barX = 300;
     const barW = FIELD.width - 600;
@@ -275,10 +334,16 @@ export function createRenderer(canvas) {
     context.fillRect(barX, 58, barW, 16);
     context.fillStyle = PALETTE.accent;
     context.fillRect(barX, 58, barW * progress, 16);
-    // The barn end of the bar is marked, so the last stretch is visible at a glance.
+    // The barn end of the bar is marked with a flag, so the last stretch is visible at a glance.
     context.fillStyle = PALETTE.barnRoof;
-    context.fillRect(barX + barW - 3, 54, 3, 24);
-    text(escapeLabel(Math.round(progress * 100)) + '%', FIELD.width / 2, 82, 18, PALETTE.muted, 'center');
+    context.fillRect(barX + barW - 3, 50, 3, 32);
+    context.beginPath();
+    context.moveTo(barX + barW - 3, 50);
+    context.lineTo(barX + barW - 19, 55);
+    context.lineTo(barX + barW - 3, 60);
+    context.closePath();
+    context.fill();
+    text(escapeLabel(Math.round(progress * 100)) + '%', FIELD.width / 2, 84, 20, PALETTE.text, 'center');
   }
 
   function roundRect(x, y, width, height, radius) {
