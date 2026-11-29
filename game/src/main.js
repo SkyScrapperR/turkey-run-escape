@@ -82,6 +82,7 @@ function runGame() {
 
   function startGame() {
     world.reset();
+    SOUND.unlock();
     accumulator = 0;
     flash = 0;
     screen = SCREEN_PLAY;

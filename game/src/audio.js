@@ -39,6 +39,11 @@ function tone(shape, from, to, time, delay = 0) {
 }
 
 export const SOUND = {
+  /** Called on the first click/key: browsers keep audio suspended until a gesture. */
+  unlock() {
+    const ctx = ensure();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  },
   start() { tone('triangle', 330, 660, 0.18); },
   /** Corn is worth more in a row, so each bite in the combo rings a step higher. */
   corn(combo = 1) {
