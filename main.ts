@@ -2,7 +2,7 @@
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Turkey Dodge, a
+// judge reads, with the vendored make.fun library. A starting point, not a winner: Turkey Escape, a
 // plain 2D canvas game where a turkey dodges the carving knives falling at it and catches corn, with a
 // title screen, score, lives and levels, game over and restart, flat colours and no sound. Build your
 // own turkey escape game (any genre: a runner, stealth, an arcade game; any library you vendor under
