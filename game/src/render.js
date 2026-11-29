@@ -2,7 +2,7 @@
 // is scaled to fit the window and centred; the margin is filled with a dark harvest backdrop.
 // Flat canvas shapes draw the turkey, the farmer, knives, ovens, corn and the barn, with a HUD,
 // panels, floating feedback and a progress bar. Number text is rebuilt only when the number changes.
-import { ESCAPE, FIELD, FONT, LIVES, PALETTE } from './config.js';
+import { ESCAPE, FIELD, FONT, LEVEL, LIVES, PALETTE } from './config.js';
 import { KIND_CORN, KIND_OVEN } from './world.js';
 
 export const SCREEN_TITLE = 'title';
@@ -35,6 +35,7 @@ export function createRenderer(canvas) {
   const finalLabel = cachedLabel('Score ');
   const bestLabel = cachedLabel('Best ');
   const escapeLabel = cachedLabel('To the barn ');
+  let promptPhase = 0;
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
@@ -58,6 +59,14 @@ export function createRenderer(canvas) {
 
   function drawKnife(item) {
     const handle = item.height * 0.35;
+    // Spin around the middle of the blade as it falls: the angle comes from its own height, so
+    // two knives at the same height line up and no extra state is needed.
+    const cx = item.x + item.width / 2;
+    const cy = item.y + item.height / 2;
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(item.y * 0.012);
+    context.translate(-cx, -cy);
     context.fillStyle = PALETTE.handle;
     context.fillRect(item.x + item.width * 0.4, item.y, item.width * 0.2, handle);
     context.fillStyle = PALETTE.knife;
@@ -67,48 +76,89 @@ export function createRenderer(canvas) {
     context.lineTo(item.x + item.width / 2, item.y + item.height);
     context.closePath();
     context.fill();
+    context.restore();
   }
 
-  function drawOven(item) {
+  function drawCorn(item, time) {
+    const cx = item.x + item.width / 2;
+    const cy = item.y + item.height / 2;
+    // A slow sway so a cob reads as something worth chasing rather than a dot.
+    context.save();
+    context.translate(cx, cy);
+    context.rotate(Math.sin(time * 3 + item.x * 0.02) * 0.25);
+    context.fillStyle = PALETTE.corn;
+    context.beginPath();
+    context.ellipse(0, 0, item.width / 3, item.height / 2, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = PALETTE.cornLeaf;
+    context.beginPath();
+    context.ellipse(0, -item.height * 0.42, item.width / 5, item.height / 5, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  function drawOven(item, time) {
     context.fillStyle = PALETTE.oven;
     context.fillRect(item.x, item.y, item.width, item.height);
     context.fillStyle = PALETTE.ovenDoor;
     context.fillRect(item.x + 12, item.y + 26, item.width - 24, item.height - 38);
+    // The fire inside breathes, and smoke trails above the stovepipe.
+    const glow = 0.55 + 0.45 * Math.sin(time * 7 + item.x);
+    context.globalAlpha = glow;
     context.fillStyle = PALETTE.ovenGlow;
     context.fillRect(item.x + 20, item.y + 34, item.width - 40, item.height - 54);
+    context.globalAlpha = 1;
     context.fillStyle = PALETTE.oven;
     context.fillRect(item.x + item.width / 2 - 18, item.y - 8, 36, 10);
+    for (let puff = 0; puff < 3; puff += 1) {
+      const rise = (time * 40 + puff * 22) % 66;
+      context.globalAlpha = Math.max(0, 0.35 - rise / 190);
+      context.fillStyle = PALETTE.smoke;
+      context.beginPath();
+      context.arc(item.x + item.width / 2 + Math.sin(time * 2 + puff) * 10, item.y - 14 - rise, 7 + puff * 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
   }
 
-  function drawTurkey(player, flash) {
+  function drawTurkey(player, flash, time) {
     const cx = player.x + player.width / 2;
     const base = player.y + player.height;
+    // Waddle: the whole bird leans and bobs a little as it moves, so standing still looks alive.
+    const bob = Math.sin(time * (player.sprint ? 22 : 12)) * (player.sprint ? 3 : 1.5);
+    const lean = Math.sin(time * (player.sprint ? 11 : 6)) * 0.06;
+    context.save();
+    context.translate(cx, base + bob);
+    context.rotate(lean);
     for (let index = 0; index < 3; index += 1) {
       context.fillStyle = PALETTE.tail[index];
       context.beginPath();
-      context.arc(cx, base - 10, player.width * (0.66 - index * 0.13), Math.PI, 0);
+      context.arc(0, -10, player.width * (0.66 - index * 0.13), Math.PI, 0);
       context.fill();
     }
     context.fillStyle = flash ? PALETTE.text : PALETTE.player;
     context.beginPath();
-    context.ellipse(cx, base - 12, player.width * 0.32, player.height * 0.78, 0, 0, Math.PI * 2);
+    context.ellipse(0, -12, player.width * 0.32, player.height * 0.78, 0, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = PALETTE.head;
-    context.fillRect(cx - 8, base - 48, 16, 20);
+    context.fillRect(-8, -48, 16, 20);
     context.fillStyle = PALETTE.beak;
-    context.fillRect(cx + 8, base - 42, 10, 7);
+    context.fillRect(8, -42, 10, 7);
     context.fillStyle = PALETTE.wattle;
-    context.fillRect(cx + 3, base - 31, 7, 11);
+    context.fillRect(3, -31, 7, 11);
     if (player.sprint) {
       context.fillStyle = PALETTE.accent;
-      context.fillRect(player.x - 16, base - 8, 12, 5);
-      context.fillRect(player.x - 26, base - 3, 8, 4);
+      context.fillRect(-player.width / 2 - 16, -8, 12, 5);
+      context.fillRect(-player.width / 2 - 26, -3, 8, 4);
     }
+    context.restore();
   }
 
-  function drawFarmer(farmer) {
+  function drawFarmer(farmer, time) {
     const x = farmer.x;
     const base = farmer.y + farmer.height;
+    // The legs swing in time with the walk, and the arms swing opposite, so the chase reads.
+    const swing = Math.sin(time * 8) * 8;
     context.fillStyle = PALETTE.farmer;
     context.fillRect(x + 18, base - 58, farmer.width - 36, 58);
     context.fillStyle = PALETTE.farmerSkin;
@@ -117,8 +167,8 @@ export function createRenderer(canvas) {
     context.fillRect(x + 12, base - 92, farmer.width - 24, 9);
     context.fillRect(x + 24, base - 104, farmer.width - 48, 14);
     context.fillStyle = PALETTE.farmer;
-    context.fillRect(x + 8, base - 56, 10, 46);
-    context.fillRect(x + farmer.width - 18, base - 56, 10, 46);
+    context.fillRect(x + 8, base - 56 + swing, 10, 46);
+    context.fillRect(x + farmer.width - 18, base - 56 - swing, 10, 46);
     if (farmer.alert > 0.2) {
       text('!', x + farmer.width / 2, base - 112, 30, PALETTE.wattle, 'center');
     }
@@ -150,6 +200,8 @@ export function createRenderer(canvas) {
   }
 
   function drawField(state, flash) {
+    // One clock for every wobble: the world's own elapsed time, so a paused game holds still.
+    const time = state.elapsed;
     const sky = context.createLinearGradient(0, 0, 0, FIELD.groundY);
     sky.addColorStop(0, PALETTE.skyTop);
     sky.addColorStop(1, PALETTE.sky);
@@ -166,6 +218,19 @@ export function createRenderer(canvas) {
       context.fillStyle = index % 3 === 0 ? PALETTE.accent : '#b45c28';
       context.fillRect(x, y, 7, 11);
     }
+    // Drifting leaves: a cheap parallax that makes the field feel windy.
+    for (let index = 0; index < 9; index += 1) {
+      const drift = (time * (18 + index * 3) + index * 141) % (FIELD.width + 80) - 40;
+      const fall = (time * (26 + index * 5) + index * 97) % (FIELD.groundY - 60);
+      context.globalAlpha = 0.5;
+      context.fillStyle = index % 2 === 0 ? PALETTE.accent : PALETTE.wattle;
+      context.save();
+      context.translate(drift, 40 + fall);
+      context.rotate(time * 2 + index);
+      context.fillRect(-4, -2, 9, 5);
+      context.restore();
+    }
+    context.globalAlpha = 1;
     drawBarn();
     context.fillStyle = PALETTE.ground;
     context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
@@ -176,23 +241,27 @@ export function createRenderer(canvas) {
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index];
       if (!item.active) continue;
-      if (item.kind === KIND_CORN) {
-        context.fillStyle = PALETTE.corn;
-        context.beginPath();
-        context.ellipse(item.x + item.width / 2, item.y + item.height / 2, item.width / 3, item.height / 2, 0, 0, Math.PI * 2);
-        context.fill();
-      } else if (item.kind === KIND_OVEN) drawOven(item);
+      if (item.kind === KIND_CORN) drawCorn(item, time);
+      else if (item.kind === KIND_OVEN) drawOven(item, time);
       else drawKnife(item);
     }
-    drawFarmer(state.farmer);
+    drawFarmer(state.farmer, time);
     // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (state.player.invulnerable === 0 || Math.floor(state.player.invulnerable * 10) % 2 === 1) drawTurkey(state.player, flash);
+    if (state.player.invulnerable === 0 || Math.floor(state.player.invulnerable * 10) % 2 === 1) drawTurkey(state.player, flash, time);
   }
+
+  const comboLabel = cachedLabel('x');
 
   function drawHud(state) {
     context.textBaseline = 'top';
     text(scoreLabel(state.score), 24, 18, 26, PALETTE.text, 'left');
     text(levelLabel(state.level), FIELD.width / 2, 18, 26, PALETTE.text, 'center');
+    if (state.combo > 1) {
+      // A live combo sits under the score and dims as its window runs out.
+      context.globalAlpha = Math.min(1, state.comboTimer / 1.2);
+      text(comboLabel(state.combo), 24, 50, 22, PALETTE.corn, 'left');
+      context.globalAlpha = 1;
+    }
     const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
     text('Lives', firstLife - 12, 18, 26, PALETTE.text, 'right');
     for (let life = 0; life < LIVES; life += 1) {
@@ -206,23 +275,54 @@ export function createRenderer(canvas) {
     context.fillRect(barX, 58, barW, 16);
     context.fillStyle = PALETTE.accent;
     context.fillRect(barX, 58, barW * progress, 16);
+    // The barn end of the bar is marked, so the last stretch is visible at a glance.
+    context.fillStyle = PALETTE.barnRoof;
+    context.fillRect(barX + barW - 3, 54, 3, 24);
     text(escapeLabel(Math.round(progress * 100)) + '%', FIELD.width / 2, 82, 18, PALETTE.muted, 'center');
+  }
+
+  function roundRect(x, y, width, height, radius) {
+    context.beginPath();
+    context.moveTo(x + radius, y);
+    context.arcTo(x + width, y, x + width, y + height, radius);
+    context.arcTo(x + width, y + height, x, y + height, radius);
+    context.arcTo(x, y + height, x, y, radius);
+    context.arcTo(x, y, x + width, y, radius);
+    context.closePath();
   }
 
   function drawPanel(title, lines, prompt, accent) {
     const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
     const x = (FIELD.width - PANEL.width) / 2;
     const y = (FIELD.height - height) / 2;
+    context.fillStyle = PALETTE.shadow;
+    roundRect(x + 6, y + 10, PANEL.width, height, 18);
+    context.fill();
     context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
+    roundRect(x, y, PANEL.width, height, 18);
+    context.fill();
     context.fillStyle = accent ?? PALETTE.accent;
-    context.fillRect(x, y, PANEL.width, 6);
+    roundRect(x, y, PANEL.width, 8, 4);
+    context.fill();
     context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 88, 50, PALETTE.text, 'center');
+    text(title, FIELD.width / 2, y + 92, 52, PALETTE.text, 'center');
     for (let index = 0; index < lines.length; index += 1) {
       text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 23, PALETTE.muted, 'center');
     }
+    // The prompt breathes so it reads as a button rather than a label.
+    const pulse = 0.7 + 0.3 * Math.sin(promptPhase * 3.4);
+    context.globalAlpha = pulse;
     text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.corn, 'center');
+    context.globalAlpha = 1;
+  }
+
+  /** A level change announces itself for the first moments of each level, then fades out. */
+  function drawLevelBanner(state) {
+    const since = state.elapsed % LEVEL.seconds;
+    if (state.level === 1 || since > 1.6) return;
+    context.globalAlpha = Math.min(1, (1.6 - since) / 0.6);
+    text(`Level ${state.level}`, FIELD.width / 2, 150, 44, PALETTE.accent, 'center');
+    context.globalAlpha = 1;
   }
 
   const TITLE_LINES = [
@@ -232,8 +332,8 @@ export function createRenderer(canvas) {
     '',
   ];
   const PAUSED_LINES = ['The farmer and the knives will wait for you.'];
-  const OVER_LINES = ['', ''];
-  const ESCAPED_LINES = ['', ''];
+  const OVER_LINES = ['', '', ''];
+  const ESCAPED_LINES = ['', '', ''];
 
   /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
   function draw(state, screen, best, flash) {
@@ -241,6 +341,7 @@ export function createRenderer(canvas) {
     context.fillStyle = PALETTE.backdrop;
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+    promptPhase = state.elapsed;
     drawField(state, flash);
     if (screen === SCREEN_TITLE) {
       TITLE_LINES[3] = bestLabel(best);
@@ -248,14 +349,17 @@ export function createRenderer(canvas) {
       return;
     }
     drawHud(state);
+    drawLevelBanner(state);
     if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
     else if (screen === SCREEN_OVER) {
       OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
+      OVER_LINES[1] = `Reached level ${state.level}`;
+      OVER_LINES[2] = bestLabel(best);
       drawPanel('Caught for dinner', OVER_LINES, 'Press Space or click to run again', PALETTE.wattle);
     } else if (screen === SCREEN_ESCAPED) {
       ESCAPED_LINES[0] = finalLabel(state.score);
-      ESCAPED_LINES[1] = bestLabel(best);
+      ESCAPED_LINES[1] = `Escaped in ${state.elapsed.toFixed(1)}s`;
+      ESCAPED_LINES[2] = bestLabel(best);
       drawPanel('You escaped to the barn!', ESCAPED_LINES, 'Press Space or click to run again', PALETTE.corn);
     }
   }

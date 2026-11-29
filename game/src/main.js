@@ -6,7 +6,7 @@
 // scene instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
 import { BEST_KEY, ESCAPE, LIVES, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_CORN, EVENT_ESCAPE, EVENT_HIT, EVENT_OVER } from './world.js';
+import { createWorld, EVENT_CORN, EVENT_ESCAPE, EVENT_HIT, EVENT_LEVEL, EVENT_OVER } from './world.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
 import {
   createRenderer, SCREEN_ESCAPED, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE,
@@ -109,11 +109,17 @@ function runGame() {
     const events = world.step(STEP, input.direction(), input.sprinting(), false);
     if (events & EVENT_ESCAPE) finish(true);
     else if (events & EVENT_OVER) finish(false);
-    else if (events & EVENT_HIT) {
-      flash = FLASH_TIME;
-      SOUND.hit();
-      announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
-    } else if (events & EVENT_CORN) SOUND.corn();
+    else {
+      if (events & EVENT_LEVEL) {
+        SOUND.level();
+        announce(`Level ${world.state.level}. The farmer is faster.`);
+      }
+      if (events & EVENT_HIT) {
+        flash = FLASH_TIME;
+        SOUND.hit();
+        announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
+      } else if (events & EVENT_CORN) SOUND.corn(world.state.combo);
+    }
   }
 
   function frame(now) {

@@ -36,6 +36,8 @@ export const OVEN = {
   speedPerLevel: 14,
   targets: 4,
   interval: 4.2,
+  intervalScale: 0.92,
+  minInterval: 2.2,
   first: 7,
 };
 
@@ -46,6 +48,8 @@ export const CORN = {
   interval: 1.4,
   intervalJitter: 0.8,
   points: 10,
+  comboTime: 2.6,
+  comboMax: 5,
 };
 
 /** The farmer closes in when the turkey loiters, and falls behind when it sprints right. */
@@ -93,7 +97,10 @@ export const PALETTE = {
   oven: '#9aa3ae',
   ovenDoor: '#2c323b',
   ovenGlow: '#f08b35',
+  shadow: '#0d0806',
   corn: '#f7cf55',
+  cornLeaf: '#7fa03a',
+  smoke: '#cbbfae',
   panel: '#241a16',
   text: '#fff3dc',
   muted: '#c9a98a',

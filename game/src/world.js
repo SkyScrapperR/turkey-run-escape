@@ -12,6 +12,7 @@ export const EVENT_HIT = 1;
 export const EVENT_CORN = 2;
 export const EVENT_OVER = 4;
 export const EVENT_ESCAPE = 8;
+export const EVENT_LEVEL = 16;
 
 function overlaps(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -29,7 +30,7 @@ export function createWorld(random) {
   }
   const state = {
     player, farmer, items, score: 0, lives: LIVES, level: 1, elapsed: 0,
-    escape: 0, knifeTimer: 0, cornTimer: 0, ovenTimer: 0,
+    escape: 0, knifeTimer: 0, cornTimer: 0, ovenTimer: 0, combo: 0, comboTimer: 0,
   };
 
   function reset() {
@@ -44,6 +45,8 @@ export function createWorld(random) {
     state.level = 1;
     state.elapsed = 0;
     state.escape = 0;
+    state.combo = 0;
+    state.comboTimer = 0;
     state.knifeTimer = KNIFE.interval;
     state.cornTimer = CORN.interval;
     state.ovenTimer = OVEN.first;
@@ -99,6 +102,10 @@ export function createWorld(random) {
     return Math.max(KNIFE.minInterval, KNIFE.interval * KNIFE.intervalScale ** (state.level - 1));
   }
 
+  function ovenInterval() {
+    return Math.max(OVEN.minInterval, OVEN.interval * OVEN.intervalScale ** (state.level - 1));
+  }
+
   /**
    * One fixed step. `direction` is -1, 0 or 1; `sprinting` adds speed and progress at a cost:
    * the farmer hears it and closes in. With `harmless` set (the title screen's backdrop) things
@@ -107,7 +114,11 @@ export function createWorld(random) {
   function step(dt, direction, sprinting, harmless) {
     let events = 0;
     state.elapsed += dt;
-    state.level = Math.min(LEVEL.max, 1 + Math.floor(state.elapsed / LEVEL.seconds));
+    const level = Math.min(LEVEL.max, 1 + Math.floor(state.elapsed / LEVEL.seconds));
+    if (level !== state.level) {
+      state.level = level;
+      events |= EVENT_LEVEL;
+    }
 
     player.sprint = sprinting && direction !== 0 ? 1 : 0;
     const speed = PLAYER.speed + player.sprint * FARMER.sprintRelief;
@@ -143,7 +154,12 @@ export function createWorld(random) {
     state.ovenTimer -= dt;
     if (state.ovenTimer <= 0) {
       spawnOven(random);
-      state.ovenTimer += OVEN.interval;
+      state.ovenTimer += ovenInterval();
+    }
+
+    if (state.comboTimer > 0) {
+      state.comboTimer = Math.max(0, state.comboTimer - dt);
+      if (state.comboTimer === 0) state.combo = 0;
     }
 
     for (let index = 0; index < items.length; index += 1) {
@@ -158,11 +174,15 @@ export function createWorld(random) {
       if (harmless || !overlaps(item, player)) continue;
       if (item.kind === KIND_CORN) {
         item.active = false;
-        state.score += CORN.points;
+        state.combo = Math.min(CORN.comboMax, state.combo + 1);
+        state.comboTimer = CORN.comboTime;
+        state.score += CORN.points * state.combo;
         events |= EVENT_CORN;
       } else if (player.invulnerable === 0) {
         item.active = false;
         state.lives -= 1;
+        state.combo = 0;
+        state.comboTimer = 0;
         player.invulnerable = PLAYER.invulnerable;
         farmer.alert = 1;
         events |= EVENT_HIT;
@@ -174,6 +194,8 @@ export function createWorld(random) {
     }
     if (!(events & EVENT_OVER) && !harmless && player.invulnerable === 0 && overlaps(farmerBox, player)) {
       state.lives -= 1;
+      state.combo = 0;
+      state.comboTimer = 0;
       player.invulnerable = PLAYER.invulnerable;
       player.x += 90;
       farmer.x -= 180;

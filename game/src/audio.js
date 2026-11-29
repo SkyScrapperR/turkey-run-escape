@@ -40,7 +40,13 @@ function tone(shape, from, to, time, delay = 0) {
 
 export const SOUND = {
   start() { tone('triangle', 330, 660, 0.18); },
-  corn() { tone('sine', 880, 1320, 0.12); tone('sine', 1320, 1760, 0.1, 0.07); },
+  /** Corn is worth more in a row, so each bite in the combo rings a step higher. */
+  corn(combo = 1) {
+    const base = 660 * 1.12 ** Math.min(5, Math.max(0, combo - 1));
+    tone('sine', base, base * 1.5, 0.12);
+    tone('sine', base * 1.5, base * 2, 0.1, 0.07);
+  },
+  level() { tone('triangle', 523, 523, 0.1); tone('triangle', 659, 659, 0.1, 0.1); tone('triangle', 784, 784, 0.16, 0.2); },
   hit() { tone('sawtooth', 220, 70, 0.26); },
   over() { tone('sawtooth', 400, 60, 0.6); },
   escape() { tone('triangle', 440, 880, 0.2); tone('triangle', 660, 1320, 0.3, 0.14); },
